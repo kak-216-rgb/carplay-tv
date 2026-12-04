@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CarPlay TV">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>CarPlay TV</title>
+<style>
+:root{--bg:#000;--panel:#141414;--panel2:#222;--text:#fff;--mut:#9a9a9a;--acc:#f39a2d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+#app{display:flex;flex-direction:column;height:100%}
+form{display:flex;gap:8px;padding:8px 12px}
+input{flex:1;min-width:0;height:48px;border:0;border-radius:14px;background:var(--panel2);color:var(--text);padding:0 14px;font-size:16px;direction:ltr;text-align:right}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.go{width:56px;border-radius:14px;background:var(--acc);color:#000;font-weight:700}
+#tabs{display:flex;gap:6px;padding:0 12px 6px;overflow-x:auto}
+.tab{flex:none;max-width:160px;padding:8px 12px;border-radius:12px;background:var(--panel);color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.on{background:var(--panel2);color:var(--text);outline:1px solid var(--acc)}
+.tab b{margin-inline-start:8px;color:var(--mut)}
+#view{flex:1;position:relative;min-height:0}
+iframe{width:100%;height:100%;border:0;background:#fff}
+.home{height:100%;overflow:auto;padding:16px}
+h2{margin:0 0 12px;font-size:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:120px;border-radius:22px;font-size:18px;font-weight:700;text-decoration:none;color:#fff}
+.tile span{font-size:38px}
+.bm{display:flex;align-items:center;gap:10px;padding:14px;margin-bottom:8px;border-radius:14px;background:var(--panel2);cursor:pointer}
+.bm i{font-style:normal;color:var(--acc)}.bm em{margin-inline-start:auto;font-style:normal;color:var(--mut);padding:0 6px}
+.hint{color:var(--mut);font-size:13px;padding:6px 12px;text-align:center}
+#bar{display:flex;background:#0d0d0d;padding:6px 0}
+#bar button{flex:1;height:50px;background:none;font-size:22px;color:var(--acc)}
+#bar button:disabled{opacity:.3}
+</style>
+</head>
+<body>
+<div id="app">
+  <form id="f"><button type="button" class="go" id="plus" style="background:var(--panel2);color:var(--text)">+</button><input id="q" placeholder="ابحث أو اكتب عنوان الموقع" autocapitalize="off" autocorrect="off" inputmode="url"><button class="go">اذهب</button></form>
+  <div id="tabs"></div>
+  <div id="view"></div>
+  <div class="hint" id="hint"></div>
+  <div id="bar">
+    <button id="back" aria-label="رجوع">›</button>
+    <button id="fwd" aria-label="تقدم">‹</button>
+    <button id="rel" aria-label="تحديث">⟳</button>
+    <button id="home" aria-label="الرئيسية">⌂</button>
+    <button id="star" aria-label="مفضلة">☆</button>
+    <button id="ext" aria-label="فتح خارجي">↗</button>
+  </div>
+</div>
+<script>
+const KEY='cptv1';
+const SC=[
+ {t:'يوتيوب',u:'https://m.youtube.com',i:'▶',c:'#d71920'},
+ {t:'نتفلكس',u:'https://www.netflix.com',i:'🎬',c:'#b00610'},
+ {t:'شاهد',u:'https://shahid.mbc.net',i:'📺',c:'#1f9d55'},
+ {t:'بحث',u:'https://www.google.com',i:'🔍',c:'#2f6fed'}
+];
+let S={tabs:[{id:1,h:[],i:-1}],cur:1,bm:[],n:1};
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.tabs&&p.tabs.length)S=p}}catch(e){}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const tab=()=>S.tabs.find(t=>t.id===S.cur)||S.tabs[0];
+const url=t=>t.i>=0?t.h[t.i]:'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function norm(x){x=x.trim();if(!x)return null;if(/^https?:\/\//i.test(x))return x;if(/^[^\s]+\.[^\s]{2,}$/.test(x))return 'https://'+x;return null}
+function go(u){const t=tab();t.h=t.h.slice(0,t.i+1);t.h.push(u);t.i=t.h.length-1;save();render()}
+function openExt(u){window.open(u,'_blank','noopener')}
+function render(){
+  const t=tab();
+  $('tabs').innerHTML=S.tabs.map(x=>`<div class="tab ${x.id===S.cur?'on':''}" data-id="${x.id}">${x.i<0?'الرئيسية':esc(x.h[x.i].replace(/^https?:\/\/(www\.)?/,''))}<b data-x="${x.id}">×</b></div>`).join('');
+  const u=url(t);
+  $('q').value=u;
+  $('star').textContent=S.bm.some(b=>b.u===u)?'★':'☆';
+  $('back').disabled=t.i<0;
+  $('fwd').disabled=t.i>=t.h.length-1;
+  $('rel').disabled=$('ext').disabled=$('star').disabled=t.i<0;
+  const v=$('view');
+  if(t.i<0){
+    $('hint').textContent='';
+    v.innerHTML='<div class="home"><h2>الوصول السريع</h2><div class="grid">'+SC.map((s,k)=>`<a class="tile" style="background:${s.c}" data-s="${k}"><span>${s.i}</span>${s.t}</a>`).join('')+'</div>'+(S.bm.length?'<h2>المفضلة</h2>'+S.bm.map((b,k)=>`<div class="bm" data-b="${k}"><i>★</i>${esc(b.t)}<em data-d="${k}">حذف</em></div>`).join(''):'')+'</div>';
+  }else{
+    $('hint').textContent='إذا ظهرت الصفحة فارغة فالموقع يمنع العرض داخل التطبيق، اضغط ↗ لفتحه';
+    v.innerHTML=`<iframe src="${esc(u)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+  }
+}
+$('f').onsubmit=e=>{e.preventDefault();const x=$('q').value;const u=norm(x);if(u)go(u);else if(x.trim())openExt('https://www.google.com/search?q='+encodeURIComponent(x.trim()));$('q').blur()};
+$('plus').onclick=()=>{S.n++;S.tabs.push({id:S.n,h:[],i:-1});S.cur=S.n;save();render()};
+$('tabs').onclick=e=>{const x=e.target.dataset.x;if(x){const id=+x;S.tabs=S.tabs.filter(t=>t.id!==id);if(!S.tabs.length){S.n++;S.tabs=[{id:S.n,h:[],i:-1}]}if(S.cur===id)S.cur=S.tabs[S.tabs.length-1].id;save();render();return}const d=e.target.closest('.tab');if(d){S.cur=+d.dataset.id;save();render()}};
+$('view').onclick=e=>{const s=e.target.closest('[data-s]');if(s){openExt(SC[+s.dataset.s].u);return}
+  const d=e.target.dataset.d;if(d!==undefined){S.bm.splice(+d,1);save();render();return}
+  const b=e.target.closest('[data-b]');if(b)go(S.bm[+b.dataset.b].u)};
+$('back').onclick=()=>{const t=tab();if(t.i>=0){t.i--;save();render()}};
+$('fwd').onclick=()=>{const t=tab();if(t.i<t.h.length-1){t.i++;save();render()}};
+$('rel').onclick=()=>render();
+$('home').onclick=()=>{const t=tab();t.i=-1;save();render()};
+$('ext').onclick=()=>openExt(url(tab()));
+$('star').onclick=()=>{const u=url(tab());const k=S.bm.findIndex(b=>b.u===u);if(k>=0)S.bm.splice(k,1);else S.bm.push({u,t:u.replace(/^https?:\/\/(www\.)?/,'')});save();render()};
+render();
+</script>
+</body>
+</html>
